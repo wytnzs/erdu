@@ -1,0 +1,19 @@
+# 开发依赖（重装：npm i playwright-core --prefix .deps）
+.deps/
+node_modules/
+
+# 发布包（python scripts/make_dist.py 重新生成）
+dist/
+
+# Netlify CLI 本地状态、令牌
+.netlify/
+.deps/netlify-token
+
+# 测试产物
+tests/shots/
+
+# 系统垃圾
+Thumbs.db
+.DS_Store
+desktop.ini
+*.log

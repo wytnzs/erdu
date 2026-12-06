@@ -1,0 +1,17 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" role="img" aria-label="耳读">
+  <defs>
+    <linearGradient id="g" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#2e2a23"/>
+      <stop offset="1" stop-color="#211f1b"/>
+    </linearGradient>
+  </defs>
+  <rect width="512" height="512" rx="115" fill="url(#g)"/>
+  <text x="256" y="322" text-anchor="middle" font-family="Songti SC, SimSun, serif"
+        font-size="300" fill="#f7f3ea">耳</text>
+  <g fill="none" stroke="#c46a3e" stroke-linecap="round" stroke-width="9">
+    <path d="M382 396a26 26 0 0 1 0 36"/>
+    <path d="M400 380a50 50 0 0 1 0 68"/>
+    <path d="M417 365a74 74 0 0 1 0 98"/>
+  </g>
+  <circle cx="382" cy="414" r="9" fill="#c46a3e"/>
+</svg>

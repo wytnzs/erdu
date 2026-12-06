@@ -1,0 +1,13 @@
+{
+  "name": "erdu",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "耳读 · 把文档读给你听（离线 PWA）",
+  "scripts": {
+    "serve": "python serve.py 8899",
+    "test": "node --test tests/unit.test.mjs",
+    "test:e2e": "node tests/e2e.mjs",
+    "icons": "python scripts/make_icons.py"
+  }
+}

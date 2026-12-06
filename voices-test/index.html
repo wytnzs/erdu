@@ -1,0 +1,109 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>耳读 · 挑一个你喜欢的声音</title>
+<style>
+  :root{
+    --paper:#f7f3ea; --paper-2:#fffdf8; --ink:#211f1b; --ink-2:#6b6459; --ink-3:#9a9285;
+    --accent:#b4552d; --line:rgba(33,31,27,.08);
+    --serif:"Songti SC","Noto Serif SC","Source Han Serif SC",Georgia,serif;
+    --sans:-apple-system,BlinkMacSystemFont,"PingFang SC","Hiragino Sans GB","Microsoft YaHei",sans-serif;
+  }
+  *{box-sizing:border-box}
+  body{
+    margin:0;padding:22px 18px calc(28px + env(safe-area-inset-bottom));
+    background:var(--paper);color:var(--ink);font-family:var(--sans);
+    -webkit-font-smoothing:antialiased;
+  }
+  h1{font-family:var(--serif);font-size:24px;line-height:1.35;margin:6px 0 8px;letter-spacing:-.3px}
+  .sub{color:var(--ink-2);font-size:14px;line-height:1.7;margin:0 0 18px}
+  .card{
+    background:var(--paper-2);border:1px solid var(--line);border-radius:16px;
+    padding:14px 16px;margin-bottom:12px;display:flex;align-items:center;gap:14px;
+  }
+  .play{
+    flex:0 0 auto;width:52px;height:52px;border-radius:50%;border:0;cursor:pointer;
+    background:var(--ink);color:#fff;font-size:15px;display:grid;place-items:center;
+    -webkit-tap-highlight-color:transparent;transition:background .2s,transform .12s;
+  }
+  .play:active{transform:scale(.94)}
+  .card.is-playing .play{background:var(--accent)}
+  .meta{min-width:0;flex:1}
+  .name{font-size:16.5px;font-weight:600;letter-spacing:.2px}
+  .tags{color:var(--ink-3);font-size:12.5px;margin-top:3px;letter-spacing:.3px}
+  .hint{color:var(--ink-2);font-size:13.5px;line-height:1.75;margin-top:22px;border-top:1px solid var(--line);padding-top:16px}
+  .hint b{color:var(--ink)}
+  audio{display:none}
+</style>
+</head>
+<body>
+  <h1>挑一个你听着舒服的声音</h1>
+  <p class="sub">四段读的是同一句话。用 iPhone 的扬声器或耳机试，选好告诉我编号就行。</p>
+
+  <div class="card" data-i="1">
+    <button class="play" aria-label="播放">▶</button>
+    <div class="meta"><div class="name">1 · 云希</div><div class="tags">男声 · 温和自然，像播客</div></div>
+    <audio src="s1.mp3" preload="none"></audio>
+  </div>
+
+  <div class="card" data-i="2">
+    <button class="play" aria-label="播放">▶</button>
+    <div class="meta"><div class="name">2 · 云扬</div><div class="tags">男声 · 播音腔，字正腔圆</div></div>
+    <audio src="s2.mp3" preload="none"></audio>
+  </div>
+
+  <div class="card" data-i="3">
+    <button class="play" aria-label="播放">▶</button>
+    <div class="meta"><div class="name">3 · 云健</div><div class="tags">男声 · 低沉厚重，适合严肃材料</div></div>
+    <audio src="s3.mp3" preload="none"></audio>
+  </div>
+
+  <div class="card" data-i="4">
+    <button class="play" aria-label="播放">▶</button>
+    <div class="meta"><div class="name">4 · 晓晓</div><div class="tags">女声 · 温柔，留作对比</div></div>
+    <audio src="s4.mp3" preload="none"></audio>
+  </div>
+
+  <p class="hint">
+    这些都是**神经网络的真人音色**（微软 Edge 朗读用的同一批中文声音），不是手机系统里那种老式合成音。<br><br>
+    选好后我把这个声音接进「耳读」，手机上听书就一直用它——<b>也可以做成「男声 1 / 男声 2 / 女声」让你自己在设置里换</b>。
+  </p>
+
+<script>
+  const cards = [...document.querySelectorAll('.card')];
+  const stopAll = (except) => cards.forEach((c) => {
+    if (c === except) return;
+    const a = c.querySelector('audio');
+    a.pause();
+    a.currentTime = 0;
+    c.classList.remove('is-playing');
+    c.querySelector('.play').textContent = '▶';
+  });
+  cards.forEach((card) => {
+    const audio = card.querySelector('audio');
+    const btn = card.querySelector('.play');
+    btn.addEventListener('click', () => {
+      const playing = !audio.paused;
+      stopAll(card);
+      if (playing) {
+        audio.pause();
+        audio.currentTime = 0;
+        card.classList.remove('is-playing');
+        btn.textContent = '▶';
+        return;
+      }
+      audio.play().then(() => {
+        card.classList.add('is-playing');
+        btn.textContent = '❚❚';
+      }).catch((e) => alert('播放失败：' + e.message));
+    });
+    audio.addEventListener('ended', () => {
+      card.classList.remove('is-playing');
+      btn.textContent = '▶';
+    });
+  });
+</script>
+</body>
+</html>

@@ -1,0 +1,144 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>耳读 · 把文档变成可以听的声音</title>
+<meta name="description" content="导入 PDF、EPUB、Word、Markdown 或纯文本，逐句朗读、自动高亮、记住进度。全部在手机本地处理，文档不上传。">
+<link rel="manifest" href="./manifest.webmanifest">
+<link rel="icon" href="./icons/icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="./icons/apple-touch-icon.png">
+<meta name="theme-color" content="#f7f3ea" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#141310" media="(prefers-color-scheme: dark)">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="耳读">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<link rel="stylesheet" href="./css/app.css">
+</head>
+<body data-theme="auto" data-font="serif">
+
+<svg class="sprite" aria-hidden="true" focusable="false">
+  <symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
+  <symbol id="i-play" viewBox="0 0 24 24"><path d="M8 5.5v13l11-6.5z" fill="currentColor" stroke="none"/></symbol>
+  <symbol id="i-pause" viewBox="0 0 24 24"><path d="M9 5v14M15 5v14" stroke-width="2.6"/></symbol>
+  <symbol id="i-prev" viewBox="0 0 24 24"><path d="M19 6v12l-9-6z" fill="currentColor" stroke="none"/><path d="M6 6v12"/></symbol>
+  <symbol id="i-next" viewBox="0 0 24 24"><path d="M5 6v12l9-6z" fill="currentColor" stroke="none"/><path d="M18 6v12"/></symbol>
+  <symbol id="i-back" viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></symbol>
+  <symbol id="i-more" viewBox="0 0 24 24"><circle cx="5" cy="12" r="1.6" fill="currentColor" stroke="none"/><circle cx="12" cy="12" r="1.6" fill="currentColor" stroke="none"/><circle cx="19" cy="12" r="1.6" fill="currentColor" stroke="none"/></symbol>
+  <symbol id="i-gear" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3.2"/><path d="M12 3v2.2M12 18.8V21M4.2 7.5l1.9 1.1M17.9 15.4l1.9 1.1M4.2 16.5l1.9-1.1M17.9 8.6l1.9-1.1"/></symbol>
+  <symbol id="i-trash" viewBox="0 0 24 24"><path d="M4 7h16M9 7V4.8h6V7M6.5 7l1 13h9l1-13"/></symbol>
+  <symbol id="i-clock" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/></symbol>
+  <symbol id="i-close" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></symbol>
+  <symbol id="i-check" viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7"/></symbol>
+  <symbol id="i-doc" viewBox="0 0 24 24"><path d="M6 3.5h8L19 8v12.5H6z"/><path d="M13.5 3.5V8H19"/></symbol>
+  <symbol id="i-text" viewBox="0 0 24 24"><path d="M5 7h14M5 12h14M5 17h9"/></symbol>
+<symbol id="i-list" viewBox="0 0 24 24"><path d="M5 7h.01M5 12h.01M5 17h.01"/><path d="M9.5 7H19M9.5 12H19M9.5 17H19"/></symbol>
+  <symbol id="i-spark" viewBox="0 0 24 24"><path d="M12 3.5l1.9 4.9 4.9 1.9-4.9 1.9L12 17l-1.9-4.8L5.2 10.3l4.9-1.9z"/></symbol>
+  <symbol id="i-sound" viewBox="0 0 24 24"><path d="M5 9.5h3l4-3.2v11.4l-4-3.2H5z"/><path d="M16 9c1.3 1.6 1.3 4.4 0 6"/></symbol>
+  <symbol id="i-moon" viewBox="0 0 24 24"><path d="M20 14.5A8 8 0 019.5 4 8.4 8.4 0 1020 14.5z"/></symbol>
+  <symbol id="i-sun" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2.5v2M12 19.5v2M2.5 12h2M19.5 12h2M5.2 5.2l1.4 1.4M17.4 17.4l1.4 1.4M5.2 18.8l1.4-1.4M17.4 6.6l1.4-1.4"/></symbol>
+</svg>
+
+<div class="app" id="app">
+
+  <!-- ══════════ 书架 ══════════ -->
+  <section class="view view-library" id="viewLibrary">
+    <header class="lib-head">
+      <div class="brand">
+        <div class="brand-mark" aria-hidden="true">耳</div>
+        <div class="brand-txt">
+          <h1>耳读</h1>
+          <p>把文档变成可以听的声音</p>
+        </div>
+        <button class="icon-btn" id="btnSettings" aria-label="设置">
+          <svg><use href="#i-gear"/></svg>
+        </button>
+      </div>
+
+      <div class="lib-stats" id="libStats" hidden></div>
+    </header>
+
+    <div class="lib-actions">
+      <button class="btn btn-primary" id="btnImport">
+        <svg><use href="#i-plus"/></svg><span>导入文档</span>
+      </button>
+      <button class="btn btn-ghost" id="btnPaste">
+        <svg><use href="#i-text"/></svg><span>粘贴文本</span>
+      </button>
+    </div>
+
+    <div class="lib-list" id="libList"></div>
+
+    <div class="empty" id="libEmpty">
+      <div class="empty-art" aria-hidden="true">
+        <svg viewBox="0 0 120 120" class="empty-svg">
+          <rect x="20" y="24" width="52" height="68" rx="4" class="e-page"/>
+          <path d="M30 40h32M30 50h32M30 60h22" class="e-line"/>
+          <path d="M78 46c8 4 12 12 12 22s-4 18-12 22" class="e-wave"/>
+          <path d="M86 38c11 6 17 17 17 30s-6 24-17 30" class="e-wave e-wave2"/>
+        </svg>
+      </div>
+      <h2>还没有文档</h2>
+      <p>导入一份 PDF、EPUB、Word 或 Markdown，<br>它会自动分段分句，随时可以听。</p>
+      <div class="empty-actions">
+        <button class="btn btn-primary" id="btnImportEmpty">导入第一份文档</button>
+        <button class="btn btn-link" id="btnSample">先听听示例</button>
+      </div>
+    </div>
+  </section>
+
+  <!-- ══════════ 阅读器 ══════════ -->
+  <section class="view view-reader" id="viewReader" hidden>
+    <header class="reader-head">
+      <button class="icon-btn" id="btnBack" aria-label="返回书架"><svg><use href="#i-back"/></svg></button>
+      <div class="reader-title" id="readerTitle"></div>
+      <button class="icon-btn" id="btnToc" aria-label="目录" hidden><svg><use href="#i-list"/></svg></button>
+      <button class="icon-btn" id="btnDocMenu" aria-label="更多"><svg><use href="#i-more"/></svg></button>
+    </header>
+    <div class="reader-scroll" id="readerScroll">
+      <article class="page" id="readerPage"></article>
+      <div class="page-end" id="pageEnd"></div>
+    </div>
+  </section>
+
+</div>
+
+<!-- ══════════ 播放条 ══════════ -->
+<div class="player" id="player" hidden>
+  <div class="player-line"><div class="player-line-fill" id="pFill"></div></div>
+  <div class="player-body">
+    <button class="player-meta" id="pMeta" aria-label="打开播放器">
+      <span class="player-title" id="pTitle">—</span>
+      <span class="player-sub" id="pSub"></span>
+    </button>
+    <div class="player-ctrls">
+      <button class="icon-btn" id="btnPrev" aria-label="上一句"><svg><use href="#i-prev"/></svg></button>
+      <button class="play-btn" id="btnPlay" aria-label="播放"><svg><use href="#i-play"/></svg></button>
+      <button class="icon-btn" id="btnNext" aria-label="下一句"><svg><use href="#i-next"/></svg></button>
+    </div>
+  </div>
+</div>
+
+<!-- ══════════ 浮层 ══════════ -->
+<div class="sheet-root" id="sheetRoot" hidden>
+  <div class="sheet-backdrop" data-close></div>
+  <div class="sheet" id="sheet" role="dialog" aria-modal="true">
+    <div class="sheet-grip" data-close></div>
+    <div class="sheet-content" id="sheetContent"></div>
+  </div>
+</div>
+
+<div class="toast-wrap" id="toastWrap"></div>
+
+<input type="file" id="fileInput" multiple hidden
+       accept=".pdf,.epub,.docx,.md,.markdown,.txt,.text,.html,.htm,.log,.csv">
+<div class="drop-hint" id="dropHint"><div>松开即可导入</div></div>
+
+<noscript><p style="padding:2rem">耳读需要开启 JavaScript 才能运行。</p></noscript>
+
+<script src="./vendor/pdf.min.js"></script>
+<script src="./vendor/mammoth.browser.min.js"></script>
+<script type="module" src="./js/app.js"></script>
+</body>
+</html>
