@@ -80,6 +80,8 @@ python serve.py          # 打开 http://127.0.0.1:8899/
 
 ## 部署
 
+**源码在 GitHub**：<https://github.com/wytnzs/erdu>。换电脑时直接 `git clone`，然后 `npm i playwright-core --prefix .deps` 就能跑测试（`.deps`、`dist` 都不进仓库）。
+
 纯静态，没有构建步骤。先打一个干净的发布包（排掉 `.deps` 依赖、测试截图、文档图片）：
 
 ```bash
