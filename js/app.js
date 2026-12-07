@@ -1416,7 +1416,10 @@ function bindEvents() {
     if (document.hidden) {
       saveProgressNow();
     } else {
-      if (typeof speechSynthesis !== 'undefined' && speaker.state === 'playing' && !speechSynthesis.speaking) {
+      if (speaker.engine === 'neural') {
+        // 真人音色走音频元素，回到前台时接着放；它不会自己变成系统语音
+        if (speaker.state === 'playing') speaker.resumeAfterVisibility();
+      } else if (typeof speechSynthesis !== 'undefined' && speaker.state === 'playing' && !speechSynthesis.speaking) {
         speaker.pause();
         toast('系统暂停了朗读，点播放键继续');
       }

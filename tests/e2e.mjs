@@ -451,6 +451,36 @@ console.log('\n▸ 8d. 真人音色：切换 / 试听 / 回落');
   await sleep(250);
 }
 
+console.log('\n▸ 8e. 网络抖动不会偷偷换成「婷婷」');
+{
+  // 切屏时 iOS 会把页面挂起，此时取不到音频是假失败：
+  // 不能因此把引擎换成系统语音，用户会突然听到另一个人的声音
+  await page.evaluate(() => {
+    const sp = window.__erdu.speaker;
+    window.__erdu.state.settings.engine = 'neural';
+    sp.setEngine('neural');
+    sp._fetchNeural = async () => null; // 模拟「一句也取不到声音」
+    sp.play(0);
+  });
+  await sleep(3400); // 两次重试：0.7s + 1.4s
+  const st = await page.evaluate(() => ({
+    engine: window.__erdu.speaker.engine,
+    state: window.__erdu.speaker.state,
+    toast: document.querySelector('.toast') ? document.querySelector('.toast').textContent : '',
+  }));
+  check(st.engine === 'neural', '失败后仍是真人音色，没有回落到系统语音', st.engine);
+  check(st.state === 'paused', '取不到声音就暂停，而不是静音跳句', st.state);
+  check(/暂停|继续/.test(st.toast), '提示用户点播放继续', st.toast);
+
+  await page.evaluate(() => {
+    const sp = window.__erdu.speaker;
+    sp.stop();
+    window.__erdu.state.settings.engine = 'system';
+    sp.setEngine('system');
+  });
+  await sleep(250);
+}
+
 console.log('\n▸ 9. 设置：字号 / 字体 / 主题');
 await page.click('#btnSettings');
 await t('#sheetContent');

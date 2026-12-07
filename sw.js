@@ -4,7 +4,7 @@
    vendor/cmaps、standard_fonts：用到时再缓存
    ============================================================ */
 
-const VERSION = 'erdu-v1.3.0';
+const VERSION = 'erdu-v1.3.1';
 const SHELL = [
   './',
   './index.html',

@@ -85,6 +85,8 @@ export class Speaker {
     this.neuralVoice = 'zh-CN-YunxiNeural';
     this.neuralEndpoint = '/.netlify/functions/tts';
     this.neuralFailures = 0;
+    this._neuralRetries = 0;
+    this._pendingResume = false;
     this._audio = null;
     this._audioUrls = new Map(); // 句子下标 -> objectURL
     this._fetching = new Set();
@@ -306,7 +308,8 @@ export class Speaker {
 
     const start = (url) => {
       if (token !== this._token) return;
-      if (!url) { this._neuralError(token, '这句没读出来，跳过'); return; }
+      if (!url) { this._neuralError(token, '这句没取到声音'); return; }
+      this._neuralRetries = 0; // 这一句起来了，重试计数归零
       const a = this._audio || (this._audio = new Audio());
       a.onended = () => {
         if (token !== this._token) return;
@@ -336,25 +339,52 @@ export class Speaker {
 
     this._fetchNeural(i).then((url) => {
       if (token !== this._token) return;
-      if (!url) { this._neuralError(token, '真人音色暂时连不上，改用系统语音'); return; }
+      if (!url) { this._neuralError(token, '真人音色暂时连不上，已经暂停'); return; }
       start(url);
     });
   }
 
-  /** 在线音色出错：连续失败就回落到系统语音，别让用户听不到 */
+  /** 在线音色出错：先重试；确实连不上就暂停，绝不偷偷换成系统语音 */
   _neuralError(token, msg) {
     if (token !== this._token) return;
     this._clearWatchdog();
-    this.neuralFailures++;
-    if (this.neuralFailures >= 3) {
-      this.onerror && this.onerror('真人音色连不上，已切回系统语音');
-      this.engine = 'system';
-      this.neuralFailures = 0;
-      this._speak();
+
+    // 切屏、锁屏时 iOS 会把页面挂起，此时网络和解码的失败都是假失败：
+    // 既不推进句子，也不换引擎，等回到前台再接着说。
+    if (document.hidden) {
+      this._pendingResume = true;
       return;
     }
-    this.onerror && this.onerror(msg);
-    this._advance();
+
+    this._neuralRetries = (this._neuralRetries || 0) + 1;
+    if (this._neuralRetries <= 2) {
+      const wait = 700 * this._neuralRetries;
+      setTimeout(() => {
+        if (token !== this._token || this.state !== 'playing') return;
+        this._audioUrls.delete(this.index); // 可能缓存了半截的音频，丢掉重取
+        this._speakNeural();
+      }, wait);
+      return;
+    }
+
+    this._neuralRetries = 0;
+    this._cancel();
+    this._setState('paused');
+    this.onerror && this.onerror(msg || '网络卡了一下，已经暂停，点播放继续');
+  }
+
+  /** 从后台回来：iOS 可能把音频停住了，这里接着放 */
+  resumeAfterVisibility() {
+    if (this.engine !== 'neural' || this.state !== 'playing') return false;
+    this._pendingResume = false;
+    const a = this._audio;
+    if (!a || !a.src) { this._speakNeural(); return true; }
+    if (a.ended) { this._advance(); return true; }
+    if (a.paused) {
+      const p = a.play();
+      if (p && p.catch) p.catch(() => {});
+    }
+    return true;
   }
 
   _armNeuralWatchdog(a, token) {
@@ -366,6 +396,8 @@ export class Speaker {
       this._clearWatchdog();
       this._watchdog = setTimeout(() => {
         if (token !== this._token || this.state !== 'playing') return;
+        // 在后台时定时器会被节流甚至暂停，不能拿它当「这句读完了」的证据
+        if (document.hidden) { this._armNeuralWatchdog(a, token); return; }
         if (a.ended || (a.duration && Math.abs(a.duration - a.currentTime) < 0.3)) return;
         this._advance();
       }, ms);
