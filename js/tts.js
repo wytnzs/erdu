@@ -373,6 +373,19 @@ export class Speaker {
     this.onerror && this.onerror(msg || '网络卡了一下，已经暂停，点播放继续');
   }
 
+  /** 给「使用说明」用的现场快照：现在到底在用哪个引擎、哪个声音 */
+  diagnostics() {
+    return {
+      engine: this.engine,
+      voice: this.engine === 'neural' ? this.neuralVoice : (this.voiceName || '系统默认'),
+      state: this.state,
+      index: this.index,
+      sentences: this.sentences.length,
+      retries: this._neuralRetries || 0,
+      cached: this._audioUrls ? this._audioUrls.size : 0,
+    };
+  }
+
   /** 从后台回来：iOS 可能把音频停住了，这里接着放 */
   resumeAfterVisibility() {
     if (this.engine !== 'neural' || this.state !== 'playing') return false;

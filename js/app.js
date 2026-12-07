@@ -9,6 +9,9 @@ import { Speaker, isZhVoice, voiceGender } from './tts.js';
 import { SAMPLE_MD, SAMPLE_TITLE } from './sample.js';
 
 /* ---------- DOM ---------- */
+const APP_VERSION = '1.4.0'; // 与 sw.js 的 VERSION 一起改
+let swReg = null; // 当前 Service Worker 注册（「检查更新」用）
+
 const $ = (s) => document.querySelector(s);
 const viewLibrary = $('#viewLibrary');
 const viewReader = $('#viewReader');
@@ -915,8 +918,22 @@ function renderSettingsSheet() {
 
 /* ---------- 说明 ---------- */
 function renderAboutSheet() {
+  const d = speaker.diagnostics ? speaker.diagnostics() : {};
+  const voiceName = d.engine === 'neural'
+    ? ((NEURAL_VOICES.find((v) => v.id === d.voice) || {}).name || d.voice || '真人音色')
+    : (d.voice || '系统默认');
   return `
     <div class="sheet-title"><span>使用说明</span><button class="icon-btn" data-act="close">${ICON.close}</button></div>
+
+    <div class="about-sec">
+      <h4>版本</h4>
+      <p>耳读 ${APP_VERSION} · 声音：${d.engine === 'neural' ? '真人音色' : '系统语音'} · ${voiceName}</p>
+      <button class="row" data-act="check-update">
+        <span class="row-label">检查更新</span>
+        <span class="row-value">${ICON.spark} ›</span>
+      </button>
+      <p class="hint">如果声音突然变成「婷婷」，先看这里的「声音」写的是不是还是真人音色；不是就点上面的检查更新，更新完会自动刷新页面。</p>
+    </div>
 
     <div class="about-sec">
       <h4>装到手机主屏</h4>
@@ -940,7 +957,7 @@ function renderAboutSheet() {
 
     <div class="about-sec">
       <h4>男声与音色</h4>
-      <p>默认用「云希」等真人感音色，声音 › 声音面板里可以在云希 / 云扬 / 云健 / 云夏（男声）和晓晓 / 晓伊（女声）之间切换，每个都能先试听。云扬是新闻播报嗓、云健更低沉，适合长时间听。没有网络时会自动退回系统语音；也可以在设置里手动切成「系统语音」（完全离线）。</p>
+      <p>默认用「云希」等真人感音色，声音 › 声音面板里可以在云希 / 云扬 / 云健 / 云夏（男声）和晓晓 / 晓伊（女声）之间切换，每个都能先试听。云扬是新闻播报嗓、云健更低沉，适合长时间听。网络不好时它会重试并暂停提示，<b>不会自己换成系统语音</b>；想完全离线听，可以在设置 › 声音里手动切成「系统语音」。</p>
     </div>
 
     <div class="about-sec">
@@ -1152,6 +1169,7 @@ function handleSheetAction(act, btn) {
     }
     case 'timer': openSheet('timer', renderTimerSheet()); break;
     case 'about': openSheet('about', renderAboutSheet()); break;
+    case 'check-update': checkUpdate(); break;
     case 'toc': openSheet('toc', renderTocSheet()); break;
     case 'goto-chapter': goToChapter(Number(btn.dataset.i)); break;
     case 'add-chapter':
@@ -1446,7 +1464,53 @@ function registerServiceWorker() {
   if (!('serviceWorker' in navigator)) return;
   const ok = location.protocol === 'https:' || ['localhost', '127.0.0.1'].includes(location.hostname);
   if (!ok) return;
-  navigator.serviceWorker.register('./sw.js').catch(() => {});
+
+  navigator.serviceWorker.register('./sw.js').then((reg) => {
+    swReg = reg;
+
+    // 新版本装好后立刻接管并刷新页面。
+    // iOS 上「添加到主屏」的网页常常在后台存活好几天，不主动刷新就会一直跑旧代码，
+    // 于是用户看到的还是老毛病（比如声音被换掉）。
+    const watch = (worker) => {
+      if (!worker) return;
+      worker.addEventListener('statechange', () => {
+        if (worker.state !== 'installed') return;
+        if (!navigator.serviceWorker.controller) return; // 首次安装不刷新
+        if (sessionStorage.getItem('erdu.reloaded')) return;
+        sessionStorage.setItem('erdu.reloaded', '1');
+        location.reload();
+      });
+    };
+    watch(reg.installing);
+    reg.addEventListener('updatefound', () => watch(reg.installing));
+
+    // 每次回到前台都问一次有没有新版本
+    document.addEventListener('visibilitychange', () => {
+      if (document.hidden) return;
+      setTimeout(() => { sessionStorage.removeItem('erdu.reloaded'); }, 4000);
+      reg.update().catch(() => {});
+    });
+    reg.update().catch(() => {});
+  }).catch(() => {});
+}
+
+/** 设置里的「检查更新」：强制拉一次新版本，装好就刷新 */
+async function checkUpdate() {
+  if (!swReg) {
+    toast('这个版本还没有离线缓存，直接刷新页面即可');
+    return;
+  }
+  toast('正在检查更新…', 1500);
+  try { await swReg.update(); } catch (_) { /* 离线也无妨 */ }
+  const waiting = swReg.waiting || swReg.installing;
+  if (waiting) {
+    waiting.addEventListener('statechange', function onChange() {
+      if (waiting.state === 'installed') location.reload();
+    });
+    setTimeout(() => location.reload(), 1200);
+  } else {
+    setTimeout(() => location.reload(), 600);
+  }
 }
 
 function maybeShowInstallTip() {

@@ -1,10 +1,8 @@
-/* ============================================================
-   sw.js — 离线缓存
-   外壳：安装时预缓存
-   vendor/cmaps、standard_fonts：用到时再缓存
-   ============================================================ */
+﻿/* ============================================================
+   sw.js 鈥?绂荤嚎缂撳瓨
+   澶栧３锛氬畨瑁呮椂棰勭紦瀛?   vendor/cmaps銆乻tandard_fonts锛氱敤鍒版椂鍐嶇紦瀛?   ============================================================ */
 
-const VERSION = 'erdu-v1.3.1';
+const VERSION = 'erdu-v1.4.0';
 const SHELL = [
   './',
   './index.html',
@@ -29,8 +27,7 @@ const SHELL = [
 self.addEventListener('install', (event) => {
   event.waitUntil((async () => {
     const cache = await caches.open(VERSION);
-    // 单个文件失败不影响整体安装
-    await Promise.all(SHELL.map((url) => cache.add(url).catch(() => {})));
+    // 鍗曚釜鏂囦欢澶辫触涓嶅奖鍝嶆暣浣撳畨瑁?    await Promise.all(SHELL.map((url) => cache.add(url).catch(() => {})));
     self.skipWaiting();
   })());
 });
@@ -50,7 +47,7 @@ self.addEventListener('fetch', (event) => {
   const url = new URL(req.url);
   if (url.origin !== location.origin) return;
 
-  // 页面导航：联网优先，断网回退到缓存的首页
+  // 椤甸潰瀵艰埅锛氳仈缃戜紭鍏堬紝鏂綉鍥為€€鍒扮紦瀛樼殑棣栭〉
   if (req.mode === 'navigate') {
     event.respondWith((async () => {
       try {
@@ -66,7 +63,7 @@ self.addEventListener('fetch', (event) => {
     return;
   }
 
-  // 静态资源：缓存优先 + 后台更新
+  // 闈欐€佽祫婧愶細缂撳瓨浼樺厛 + 鍚庡彴鏇存柊
   event.respondWith((async () => {
     const cache = await caches.open(VERSION);
     const hit = await cache.match(req);
@@ -85,3 +82,4 @@ self.addEventListener('fetch', (event) => {
     }
   })());
 });
+

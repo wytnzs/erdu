@@ -102,7 +102,9 @@ $env:NETLIFY_AUTH_TOKEN = (Get-Content .deps\netlify-token -Raw).Trim()
 
 **为什么用 CLI 而不是 `deploy.py`**：真人音色要靠一个 Netlify 函数（`netlify/functions/tts.js`）。纯 zip 上传（`deploy.py` 走的那条 API）不会打包函数，只有 `netlify deploy` 会本地用 zip-it-and-ship-it 打包再上传。函数依赖装在 `netlify/functions/node_modules`（`npm i msedge-tts --prefix netlify/functions`），不进 `dist\`。
 
-> 改了前端文件记得顺手把 `sw.js` 里的 `VERSION` 加一位，老用户（装过主屏的）才会换到新版本。
+> 改了前端文件记得顺手把 `sw.js` 里的 `VERSION` 和 `js/app.js` 里的 `APP_VERSION` 一起加一位，老用户（装过主屏的）才会换到新版本。
+
+如果某个用户始终像在用旧版本（典型症状：声音被自动换成系统语音、找不到新加的按钮），让他打开 **设置 › 使用说明**：那里写着当前版本号和正在用的声音，点「检查更新」会强制拉新版本并自动刷新页面。iOS 主屏网页会长期挂在内存里，不主动刷新就会一直跑旧代码，这是「退出重进就好了」的真正原因。
 
 ### 从零部署一次（换账号 / 换平台时）
 
