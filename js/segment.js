@@ -47,7 +47,7 @@ export function joinLines(a, b) {
  * 把一段文字切成句子。
  * @returns {{text:string,start:number,end:number}[]} start/end 是相对传入 text 的下标
  */
-export function segment(text, { min = 10, max = 165 } = {}) {
+export function segment(text, { min = 10, max = 120 } = {}) {
   const src = String(text || '');
   const n = src.length;
   if (!n) return [];

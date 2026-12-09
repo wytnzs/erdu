@@ -87,6 +87,8 @@ export class Speaker {
     this.neuralFailures = 0;
     this._neuralRetries = 0;
     this._pendingResume = false;
+    this._retryTimer = null;
+    this._lastError = '';
     this._audio = null;
     this._audioUrls = new Map(); // 句子下标 -> objectURL
     this._fetching = new Set();
@@ -262,7 +264,7 @@ export class Speaker {
     return this.neuralUrl(s.text);
   }
 
-  async _fetchNeural(i) {
+  async _fetchNeural(i, attempt = 0) {
     if (this._audioUrls.has(i)) return this._audioUrls.get(i);
     if (this._fetching.has(i)) return null;
     this._fetching.add(i);
@@ -270,6 +272,7 @@ export class Speaker {
       const res = await fetch(this._neuralUrlFor(i));
       if (!res.ok) throw new Error(`HTTP ${res.status}`);
       const blob = await res.blob();
+      if (blob.size < 512) throw new Error('音频太短'); // 空响应也当失败
       const url = URL.createObjectURL(blob);
       this._audioUrls.set(i, url);
       // 只留最近 12 句，省内存
@@ -281,7 +284,14 @@ export class Speaker {
         }
       }
       return url;
-    } catch (_) {
+    } catch (err) {
+      this._lastError = String((err && err.message) || err);
+      // 服务端冷启动或网络抖动，隔一会儿再来一次，很多「连不上」其实第二次就通了
+      if (attempt < 1) {
+        await new Promise((r) => setTimeout(r, 400));
+        this._fetching.delete(i);
+        return this._fetchNeural(i, attempt + 1);
+      }
       return null;
     } finally {
       this._fetching.delete(i);
@@ -289,7 +299,7 @@ export class Speaker {
   }
 
   _prefetchNeural() {
-    for (let k = 1; k <= 2; k++) {
+    for (let k = 1; k <= 3; k++) {
       const i = this.index + k;
       if (i < this.sentences.length && !this._audioUrls.has(i)) this._fetchNeural(i);
     }
@@ -344,7 +354,7 @@ export class Speaker {
     });
   }
 
-  /** 在线音色出错：先重试；确实连不上就暂停，绝不偷偷换成系统语音 */
+  /** 在线音色出错：一直在后台重试，扛住了就自己接着说，绝不偷偷换成系统语音 */
   _neuralError(token, msg) {
     if (token !== this._token) return;
     this._clearWatchdog();
@@ -356,11 +366,19 @@ export class Speaker {
       return;
     }
 
+    // 微软那边的合成偶尔会连不上、也会因为冷启动太慢被平台掐断（504），
+    // 这类失败等几秒重试通常就好了。所以这里不急着「暂停」，
+    // 而是退避着重试几次——用户体验是「卡了一下」，而不是「停下来要我自己点」。
+    const BACKOFF = this._retryBackoff || [600, 1200, 2400, 4800, 9000];
     this._neuralRetries = (this._neuralRetries || 0) + 1;
-    if (this._neuralRetries <= 2) {
-      const wait = 700 * this._neuralRetries;
-      setTimeout(() => {
-        if (token !== this._token || this.state !== 'playing') return;
+    if (this._neuralRetries <= BACKOFF.length) {
+      const wait = BACKOFF[this._neuralRetries - 1];
+      if (this._retryTimer) clearTimeout(this._retryTimer);
+      this._retryTimer = setTimeout(() => {
+        this._retryTimer = null;
+        if (token !== this._token) return;
+        if (this.state !== 'playing') return;
+        if (!this._audio || this._audio.ended) return; // 已经自己接上了
         this._audioUrls.delete(this.index); // 可能缓存了半截的音频，丢掉重取
         this._speakNeural();
       }, wait);
@@ -370,7 +388,8 @@ export class Speaker {
     this._neuralRetries = 0;
     this._cancel();
     this._setState('paused');
-    this.onerror && this.onerror(msg || '网络卡了一下，已经暂停，点播放继续');
+    const why = this._lastError ? `（${this._lastError}）` : '';
+    this.onerror && this.onerror((msg || '网络一直没连上，已经暂停。点播放会接着试') + why + '，也可以在「设置 › 声音」里切成系统语音离线听');
   }
 
   /** 给「使用说明」用的现场快照：现在到底在用哪个引擎、哪个声音 */
@@ -570,6 +589,7 @@ export class Speaker {
   }
 
   _cancel() {
+    if (this._retryTimer) { clearTimeout(this._retryTimer); this._retryTimer = null; }
     if (this._audio) {
       try {
         this._audio.onended = null;

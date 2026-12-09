@@ -9,7 +9,7 @@ import { Speaker, isZhVoice, voiceGender } from './tts.js';
 import { SAMPLE_MD, SAMPLE_TITLE } from './sample.js';
 
 /* ---------- DOM ---------- */
-const APP_VERSION = '1.4.0'; // 与 sw.js 的 VERSION 一起改
+const APP_VERSION = '1.4.1'; // 与 sw.js 的 VERSION 一起改
 let swReg = null; // 当前 Service Worker 注册（「检查更新」用）
 
 const $ = (s) => document.querySelector(s);
@@ -957,7 +957,7 @@ function renderAboutSheet() {
 
     <div class="about-sec">
       <h4>男声与音色</h4>
-      <p>默认用「云希」等真人感音色，声音 › 声音面板里可以在云希 / 云扬 / 云健 / 云夏（男声）和晓晓 / 晓伊（女声）之间切换，每个都能先试听。云扬是新闻播报嗓、云健更低沉，适合长时间听。网络不好时它会重试并暂停提示，<b>不会自己换成系统语音</b>；想完全离线听，可以在设置 › 声音里手动切成「系统语音」。</p>
+      <p>默认用「云希」等真人感音色，声音 › 声音面板里可以在云希 / 云扬 / 云健 / 云夏（男声）和晓晓 / 晓伊（女声）之间切换，每个都能先试听。云扬是新闻播报嗓、云健更低沉，适合长时间听。网络不好时它会自己重试（最长约 18 秒，期间只是「卡一下」），确实连不上才暂停并说明怎么办，<b>不会自己换成系统语音</b>；想完全离线听，可以在设置 › 声音里手动切成「系统语音」。</p>
     </div>
 
     <div class="about-sec">

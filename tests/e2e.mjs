@@ -453,24 +453,58 @@ console.log('\n▸ 8d. 真人音色：切换 / 试听 / 回落');
 
 console.log('\n▸ 8e. 网络抖动不会偷偷换成「婷婷」');
 {
-  // 切屏时 iOS 会把页面挂起，此时取不到音频是假失败：
-  // 不能因此把引擎换成系统语音，用户会突然听到另一个人的声音
+  // 情形一：取声音失败两次、第三次成功 —— 要自己在后台接上，不惊动用户
   await page.evaluate(() => {
     const sp = window.__erdu.speaker;
     window.__erdu.state.settings.engine = 'neural';
     sp.setEngine('neural');
-    sp._fetchNeural = async () => null; // 模拟「一句也取不到声音」
+    // 1 秒静音的 wav，够真播放、也能正常 ended
+    const rate = 8000, secs = 1, n = rate * secs;
+    const buf = new ArrayBuffer(44 + n * 2);
+    const dv = new DataView(buf);
+    const w = (o, s) => { for (let i = 0; i < s.length; i++) dv.setUint8(o + i, s.charCodeAt(i)); };
+    w(0, 'RIFF'); dv.setUint32(4, 36 + n * 2, true); w(8, 'WAVEfmt ');
+    dv.setUint32(16, 16, true); dv.setUint16(20, 1, true); dv.setUint16(22, 1, true);
+    dv.setUint32(24, rate, true); dv.setUint32(28, rate * 2, true);
+    dv.setUint16(32, 2, true); dv.setUint16(34, 16, true);
+    w(36, 'data'); dv.setUint32(40, n * 2, true);
+    let bin = '';
+    const bytes = new Uint8Array(buf);
+    for (let i = 0; i < bytes.length; i++) bin += String.fromCharCode(bytes[i]);
+    window.__silentWav = 'data:audio/wav;base64,' + btoa(bin);
+
+    let calls = 0;
+    sp._fetchNeural = async () => (++calls <= 2 ? null : window.__silentWav);
+    sp._retryBackoff = [40, 40];
     sp.play(0);
   });
-  await sleep(3400); // 两次重试：0.7s + 1.4s
+  await sleep(900);
+  const recovered = await page.evaluate(() => ({
+    engine: window.__erdu.speaker.engine,
+    state: window.__erdu.speaker.state,
+    index: window.__erdu.speaker.index,
+    toast: [...document.querySelectorAll('.toast')].map((e) => e.textContent).pop() || '',
+  }));
+  check(recovered.engine === 'neural', '重试期间仍是真人音色', recovered.engine);
+  check(recovered.state === 'playing', '取到声音后自己接着播，没有停下来', recovered.state);
+  check(!/暂停/.test(recovered.toast), '恢复播放时不该弹「已暂停」', recovered.toast);
+
+  // 情形二：一直连不上 —— 才暂停，并说清楚怎么办；引擎依然不是系统语音
+  await page.evaluate(() => {
+    const sp = window.__erdu.speaker;
+    sp._fetchNeural = async () => null; // 一句也取不到
+    sp._retryBackoff = [20, 20];
+    sp.play(0);
+  });
+  await sleep(900);
   const st = await page.evaluate(() => ({
     engine: window.__erdu.speaker.engine,
     state: window.__erdu.speaker.state,
-    toast: document.querySelector('.toast') ? document.querySelector('.toast').textContent : '',
+    toast: [...document.querySelectorAll('.toast')].map((e) => e.textContent).pop() || '',
   }));
   check(st.engine === 'neural', '失败后仍是真人音色，没有回落到系统语音', st.engine);
-  check(st.state === 'paused', '取不到声音就暂停，而不是静音跳句', st.state);
-  check(/暂停|继续/.test(st.toast), '提示用户点播放继续', st.toast);
+  check(st.state === 'paused', '真的连不上才暂停，而不是静音跳句', st.state);
+  check(/暂停|继续/.test(st.toast), '提示用户怎么继续', st.toast);
 
   await page.evaluate(() => {
     const sp = window.__erdu.speaker;
